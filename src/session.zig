@@ -8,11 +8,8 @@ const pkcs = @import("pkcs.zig");
 const pkcs_error = @import("pkcs_error.zig");
 const reader = @import("reader.zig");
 const smart_card = @import("smart-card.zig");
-const smart_card_file = @import("smart-card-file.zig");
+const file = @import("file.zig");
 const state = @import("state.zig");
-
-const InfoFile = smart_card_file.InfoFile;
-const InfoFileIndex = smart_card_file.InfoFileIndex;
 
 const PkcsError = pkcs_error.PkcsError;
 
@@ -129,11 +126,13 @@ pub const Session = struct {
         const index_content = try self.card.readFile(allocator, &[_]u8{ 0x8F, 0xFF });
         defer allocator.free(index_content);
 
-        var index = try InfoFileIndex.init(index_content);
+        var index = try file.Index.init(index_content);
 
         var object_list = std.ArrayList(object.Object).initCapacity(allocator, index.length) catch
             return PkcsError.HostMemory;
         errdefer object_list.deinit(allocator);
+
+        var keychain = file.Keychain.init();
 
         var i: pkcs.CK_OBJECT_HANDLE = 0;
         while (index.next()) |info_file_name| {
@@ -141,11 +140,12 @@ pub const Session = struct {
 
             const info_file_content = try self.card.readFile(allocator, &info_file_name);
 
-            const info_file = try InfoFile.parse(info_file_content);
+            const info_file = try file.InfoFile.parse(info_file_content);
 
             switch (info_file.class) {
                 0x01 => {
                     const compressed_certificate_content = try self.card.readFile(allocator, &info_file.file_name);
+                    defer allocator.free(compressed_certificate_content);
 
                     const certificate_data = try certificate.decompressCertificate(allocator, compressed_certificate_content);
                     defer allocator.free(certificate_data);
@@ -162,8 +162,17 @@ pub const Session = struct {
                     object_list.append(allocator, cert_object) catch
                         return PkcsError.HostMemory;
                 },
-                0x02 => {},
-                else => {},
+                0x02 => {
+                    const pub_key_file = try self.card.readFile(allocator, info_file.file_name);
+                    defer allocator.free(pub_key_file);
+                },
+                0x03 => {
+                    const index = try keychain.addPrivateKey(info_file.file_name, info_file.id);
+                    if (index != null) {
+                        const key_pair = try keychain.popKey(index);
+                    }
+                },
+                else => unreachable,
             }
 
             i += 1;

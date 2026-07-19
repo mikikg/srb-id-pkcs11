@@ -2,11 +2,7 @@ const std = @import("std");
 const pcsc = @import("pcsc");
 
 const apdu = @import("apdu.zig");
-
-const Credential = @import("credential.zig").Credential;
 const pkcs_error = @import("pkcs_error.zig");
-const InfoFile = @import("smart-card-file.zig").InfoFile;
-const InfoFileIndex = @import("smart-card-file.zig").InfoFileIndex;
 
 const PkcsError = pkcs_error.PkcsError;
 

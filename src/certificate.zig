@@ -1,6 +1,7 @@
 const std = @import("std");
 const Certificate = std.crypto.Certificate;
 
+const file = @import("file.zig");
 const object = @import("object.zig");
 const pkcs = @import("pkcs.zig");
 const pkcs_error = @import("pkcs_error.zig");
@@ -84,22 +85,20 @@ pub fn parseCertificate(
 pub fn parseKeys(
     allocator: std.mem.Allocator,
     id: []const u8,
+    key_pair: file.KeyPair,
     private_key_handle: pkcs.CK_OBJECT_HANDLE,
     public_key_handle: pkcs.CK_OBJECT_HANDLE,
     alow_encrypt: bool,
 ) PkcsError![2]object.Object {
-    const public_key_components = Certificate.rsa.PublicKey.parseDer(&[]u8{0x00}) catch //TODO FIXME
-        return PkcsError.GeneralError;
-
     const priv_id = try clone(allocator, id);
     errdefer allocator.free(priv_id);
     const private_key_label = try allocEmptySlice(u8, allocator);
     errdefer allocator.free(private_key_label);
     const private_key_subject = try allocEmptySlice(u8, allocator);
     errdefer allocator.free(private_key_subject);
-    const private_key_modulus = try clone(allocator, public_key_components.modulus);
+    const private_key_modulus = try clone(allocator, key_pair.modulus[0..key_pair.modulus_len]);
     errdefer allocator.free(private_key_modulus);
-    const priv_key_public_exponent = try clone(allocator, public_key_components.exponent);
+    const priv_key_public_exponent = try clone(allocator, key_pair.exponent[0..key_pair.exponent_len]);
     errdefer allocator.free(priv_key_public_exponent);
 
     // invalid on original token
@@ -150,9 +149,9 @@ pub fn parseKeys(
     errdefer allocator.free(public_key_label);
     const public_key_subject = try allocEmptySlice(u8, allocator);
     errdefer allocator.free(public_key_subject);
-    const public_key_modulus = try clone(allocator, public_key_components.modulus);
+    const public_key_modulus = try clone(allocator, key_pair.modulus[0..key_pair.modulus_len]);
     errdefer allocator.free(public_key_modulus);
-    const pub_public_exponent = try clone(allocator, public_key_components.exponent);
+    const pub_public_exponent = try clone(allocator, key_pair.exponent[0..key_pair.exponent_len]);
     errdefer allocator.free(pub_public_exponent);
 
     // invalid on original token
@@ -353,15 +352,15 @@ test "parse certificate" {
         const der = try std.Io.Dir.readFileAlloc(std.Io.Dir.cwd(), tio, td.file_name, ta, .unlimited);
         defer ta.free(der);
 
-        var certificate_object = try parseCertificate(ta, 0x8000 + i, der, &id, file_name);
-        defer certificate_object.deinit(ta);
+        var obj = try parseCertificate(ta, 0x8000 + i, der, &id, file_name);
+        defer obj.deinit(ta);
 
-        const c = certificate_object.certificate;
+        const certificate_object = obj.certificate;
 
-        try std.testing.expectEqual(0x8000 + i, c.handle);
-        try std.testing.expectEqualSlices(u8, td.serial_number, c.serial_number);
-        try std.testing.expectEqualSlices(u8, &id, c.id);
-        try std.testing.expectEqualSlices(u8, label, c.label);
-        try std.testing.expectEqualSlices(u8, &file_name, &c.file_name);
+        try std.testing.expectEqual(0x8000 + i, certificate_object.handle);
+        try std.testing.expectEqualSlices(u8, td.serial_number, certificate_object.serial_number);
+        try std.testing.expectEqualSlices(u8, &id, certificate_object.id);
+        try std.testing.expectEqualSlices(u8, label, certificate_object.label);
+        try std.testing.expectEqualSlices(u8, &file_name, &certificate_object.file_name);
     }
 }

@@ -2,7 +2,6 @@ const std = @import("std");
 
 const pkcs = @import("pkcs.zig");
 const pkcs_error = @import("pkcs_error.zig");
-const InfoFile = @import("smart-card-file.zig").InfoFile;
 const PkcsError = pkcs_error.PkcsError;
 
 const CKT_NETSCAPE_TRUSTED_DELEGATOR: pkcs.CK_ATTRIBUTE_TYPE = 0xce534352;
